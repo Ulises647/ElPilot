@@ -15,8 +15,13 @@ const palmDistance = (a, b, aspect) => Math.hypot((a.palmX - b.palmX) * aspect, 
 const defaultZone = {x0:.24, y0:.14, x1:.76, y1:.70};
 const distance3 = (p, i, j) => Math.hypot(p[i][0]-p[j][0], p[i][1]-p[j][1], p[i][2]-p[j][2]);
 
-// Four finger extensions and pinch separations are relative to hand size.
-// Where available, world coordinates avoid a false pinch from 2D overlap.
+/**
+ * Inspects a detected hand and normalizes finger extensions and pinch separations relative to hand size.
+ * Where available, world coordinates avoid a false pinch from 2D overlap.
+ * @param {import('./types.mjs').DetectedHand} hand - Unmirrored MediaPipe hand.
+ * @param {number} [aspect=16/9] - Viewport width/height aspect ratio in `(0, 8)`.
+ * @returns {import('./types.mjs').HandInspection | null}
+ */
 export function inspectHand(hand, aspect = 16/9) {
   if (!valid(hand?.lm) || !(aspect > 0 && aspect < 8)) return null;
   const p = hand.lm;
