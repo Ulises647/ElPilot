@@ -28,3 +28,27 @@ test('offline preflight verifies all inputs and reports multiple failures withou
  const usage=spawnSync(process.execPath,['scripts/check-offline.mjs'],{encoding:'utf8'})
  assert.equal(usage.status,2)
 })
+
+test('--json reports filenames and statuses in manifest order and leaves text mode alone',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'handestro offline json '))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ const files=offlineAssets.map(({file})=>file)
+ await writeFile(join(dir,files[0]),'wrong checksum')
+ await mkdir(join(dir,files[3]))
+ const statuses=['mismatched','missing','missing','unreadable']
+ const check=(...args)=>spawnSync(process.execPath,['scripts/check-offline.mjs',...args],{encoding:'utf8'})
+ const text=check(dir)
+ assert.equal(text.status,1)
+ assert.equal(text.stdout,files.map((file,i)=>file+': '+statuses[i]+'\n').join(''))
+ for(const args of [['--json',dir],[dir,'--json']]){
+  const run=check(...args)
+  assert.equal(run.status,1)
+  assert.deepEqual(JSON.parse(run.stdout),files.map((file,i)=>({file,status:statuses[i]})))
+  assert.ok(!run.stdout.includes(dir)&&!run.stdout.includes('wrong checksum'))
+ }
+ for(const args of [['--json'],['--json',dir,dir],['--unknown',dir]]){
+  const run=check(...args)
+  assert.equal(run.status,2)
+  assert.equal(run.stdout,'')
+ }
+})

@@ -17,6 +17,44 @@ node scripts/check-offline.mjs "path/to/offline assets"
 node scripts/setup.mjs "path/to/offline assets"
 ```
 
+Add `--json` for output that a build tool can read. It lists the four files in the same order, with the status `valid`, `missing`, `mismatched` or `unreadable`. The exit code is 0 only when every file is valid.
+
+```sh
+node scripts/check-offline.mjs --json "path/to/offline assets"
+```
+
+When every file is valid (exit code 0):
+
+```json
+[
+  {
+    "file": "hand_landmarker.task",
+    "status": "valid"
+  },
+  {
+    "file": "pose_landmarker_lite.task",
+    "status": "valid"
+  },
+  {
+    "file": "pdfjs-dist-6.5.438.tgz",
+    "status": "valid"
+  },
+  {
+    "file": "pptx-wasm-1.0.0.tgz",
+    "status": "valid"
+  }
+]
+```
+
+When one file needs replacing (exit code 1), its entry shows why:
+
+```json
+  {
+    "file": "pdfjs-dist-6.5.438.tgz",
+    "status": "mismatched"
+  }
+```
+
 ## Build the Windows x64 browser edition
 
 In PowerShell with 64-bit Go, run the following commands. The first adds the icon and version resources using the .NET Framework converter. It is optional for local testing and required for packaging.
