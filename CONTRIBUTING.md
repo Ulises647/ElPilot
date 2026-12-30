@@ -19,6 +19,8 @@ Start with a task you can reproduce. Check for an existing issue or write a shor
 | Imported files | `web/readers/` | [Generated browser fixtures](web/readers/README.md) |
 | Desktop input | `main.go`, `win_windows.go` | `go test -buildvcs=false -count=1 ./...` after the asset setup |
 
+Before you change how the browser and the Go server talk to each other, read the [session protocol](docs/SESSION.md).
+
 For camera checks, install Python Playwright and Chromium with `python -m pip install -r tests/requirements-reader.txt` and `python -m playwright install chromium`. The camera test uses synthetic media devices and workers. It cannot measure camera quality or Windows driver behavior. For physical checks, report the browser, camera category, lighting and observed result. Leave device IDs and images out of reports.
 
 ## Useful first contributions
