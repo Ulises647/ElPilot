@@ -1,12 +1,30 @@
 // Coordinates for navigation always increase towards the presenter's RIGHT.
 // MediaPipe sees an unmirrored camera. inspectHand already mirrors the palm.
 // Anatomy is used to keep tracks separate, never to select a direction.
+/**
+ * Maximum gap in milliseconds bridged across an edge-on hand turn during a swipe.
+ * @type {number}
+ */
 export const swipeGapMs=245
+/**
+ * Checks whether a command string is a horizontal swipe direction.
+ * @param {string} k - Command name to check.
+ * @returns {k is 'next' | 'prev'}
+ */
 export const isSwipe=k=>k==='next'||k==='prev'
 const command=dx=>dx<0?'next':'prev'
 const bases=[5,9,13,17]
 const middle=xs=>{const a=xs.slice().sort((a,b)=>a-b);return (a[1]+a[2])/2}
 
+/**
+ * Extracts normalized horizontal swipe features for a single hand frame.
+ * Coordinates increase toward the presenter's right (mirrored X scaled by aspect ratio).
+ * @param {import('./types.mjs').DetectedHand | undefined} h - Unmirrored MediaPipe hand.
+ * @param {import('./types.mjs').HandInspection | null} a - Output of `inspectHand()` (mirrored X/palmX).
+ * @param {number} t - Frame timestamp in milliseconds on the `performance.now()` clock.
+ * @param {number} aspect - Viewport width/height aspect ratio.
+ * @returns {Object | null} Normalized observation, or `null` if the hand is invalid or low-confidence.
+ */
 export function observe(h,a,t,aspect){
  if(!a||!h||!Number.isFinite(h.score)||h.score<.60||h.score>1||a.side==='any')return null
  const p=h.lm
@@ -161,10 +179,22 @@ function recoveredStroke(samples,flick){
  return null
 }
 
+/**
+ * Detects horizontal palm and finger swipe gestures for slide navigation.
+ */
 export class SwipeEngine{
  constructor(){this.reset()}
  reset(){this.lastFire=-Infinity;this.finish=null;this.lastSide=null;this.lastAction=null;this.clear()}
  clear(){this.track=[];this.recent=[];this.last=-Infinity;this.trigger=null;this.gone=null}
+ /**
+  * Updates swipe state with the latest frame.
+  * @param {import('./types.mjs').DetectedHand | undefined} h - Unmirrored MediaPipe hand.
+  * @param {import('./types.mjs').HandInspection | null} a - Output of `inspectHand()` (mirrored X/palmX).
+  * @param {number} t - Frame timestamp in milliseconds on the `performance.now()` clock.
+  * @param {number} [aspect=16/9] - Viewport width/height aspect ratio.
+  * @param {{flick?: boolean}} [options] - Swipe detection options.
+  * @returns {'next' | 'prev' | null} Triggered slide command, or `null`.
+  */
  update(h,a,t,aspect=16/9,{flick=true}={}){
   this.trigger=null
   if(!Number.isFinite(t)||!Number.isFinite(aspect)||aspect<.2||aspect>5||t<=this.last){

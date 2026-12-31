@@ -11,6 +11,11 @@ async function modelMissing(file){
  return response&&(response.status===404||response.status===410||
    (response.ok&&response.headers.get('content-length')==='0'))
 }
+/**
+ * Verifies that the required local MediaPipe model files are present and non-empty.
+ * @param {boolean} [pose=false] - Whether to also check for the pose landmarker model.
+ * @returns {Promise<void>}
+ */
 export async function checkTrackingModels(pose=false){
  if(await modelMissing('hand_landmarker.task')){
   const error=new Error(languages.tr.modelMissing)
@@ -25,8 +30,23 @@ export async function checkTrackingModels(pose=false){
 }
 // Camera frames stay in this browser. Only one inference at a time.
 // TrackProcessor continues consuming new frames when another app has focus.
+/**
+ * Manages camera capture and single-flight MediaPipe worker inference.
+ */
 export class Tracker {
+ /**
+  * @param {(frame: import('./types.mjs').TrackerFrame, tracker: Tracker) => void} onResult - Called with each unmirrored detection frame.
+  * @param {(message: string) => void} onError - Called when tracking fails fatally.
+  * @param {(message: string) => void} info - Called with localized status updates.
+  */
  constructor(onResult,onError,info){Object.assign(this,{onResult,onError,info});this.closed=false;this.grant=0;}
+ /**
+  * Starts camera capture and initializes the tracking worker.
+  * @param {HTMLVideoElement} video - Video element bound to the camera stream.
+  * @param {Object} prefs - Camera and processor preferences (e.g. `processor: 'cpu' | 'gpu'`).
+  * @param {boolean} [pose=false] - Whether to enable body pose tracking.
+  * @returns {Promise<void>}
+  */
  async start(video,prefs,pose) {
   if (!navigator.mediaDevices?.getUserMedia) throw Error("Kamera için Handestro.exe ile aç.");
   await checkTrackingModels(pose)
@@ -199,6 +219,11 @@ export class Tracker {
   if(this.video?.srcObject===this.stream && this.video)this.video.srcObject=null;
  }
 }
+/**
+ * Maps a camera or tracking error to a localized user-facing message.
+ * @param {Error & {name?: string}} error - Error thrown while starting tracking.
+ * @returns {string}
+ */
 export function explain(error){
  return ({
  NotAllowedError:'Kameraya erişim engellendi. Tarayıcıdaki kamera iznini ve Windows Ayarlar → Gizlilik ve güvenlik → Kamera → Masaüstü uygulamaları seçeneğini kontrol et.',
