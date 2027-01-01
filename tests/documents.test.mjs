@@ -41,12 +41,22 @@ test('Gaps, short thumb poses, invalid inputs, and fists are inert',()=>{
  feed([{...fixture('next'),score:.22}],30);feed([null],8);feed('open',30)
  assert.deepEqual(trace,[])
 })
+const pair=d=>[{...fixture('open',.5-d),handed:'Left'},fixture('open',.5+d)]
 test('Two distinct hands move apart to zoom and a single held pose cannot repeat it',()=>{
  const {trace,feed}=rig()
- const pair=d=>[{...fixture('open',.5-d),handed:'Left'},fixture('open',.5+d)]
  feed(pair(.19),10);feed(pair(.23),8);feed(pair(.19),7)
  assert.deepEqual(trace,['zoomIn','zoomOut'])
 })
+for(const [pose,raw] of [['no hands',[]],['one hand','open']]){
+ test('Zoom starts from a fresh distance after '+pose+' during cooldown',()=>{
+  const {trace,feed}=rig()
+  feed(pair(.19),10);feed(pair(.23))
+  feed(raw,3);feed(pair(.19),8)
+  assert.deepEqual(trace,['zoomIn'])
+  feed(pair(.23))
+  assert.deepEqual(trace,['zoomIn','zoomIn'])
+ })
+}
 test('One open palm swipe advances once',()=>{
  const {trace,feed}=rig()
  for(let i=0;i<9;i++)feed([fixture('open',.77-i*.038)])

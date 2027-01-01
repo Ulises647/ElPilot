@@ -30,6 +30,8 @@ export class PageGestures {
         if(t-this.rest>=220)this.locked=false
       }else this.rest=null
     }else this.rest=null
+    const zoomPose=hands.length===2&&valid&&hands.every(h=>h.open)&&hands[0].side!==hands[1].side
+    if(!zoomPose)this.zoom=null
     if(t<this.cool){
       // Keep tracking an explicit release so a fresh reverse stroke can
       // follow promptly, even if the hand was lowered during the cooldown.
@@ -39,7 +41,7 @@ export class PageGestures {
       else if(raw.length>1)this.sweep.clear()
       return silent
     }
-    if(hands.length===2&&valid&&hands.every(h=>h.open)&&hands[0].side!==hands[1].side){
+    if(zoomPose){
       this.sweep.clear()
       const [a,b]=hands
       const d=Math.hypot((a.palmX-b.palmX)*aspect,a.palmY-b.palmY)
@@ -55,7 +57,6 @@ export class PageGestures {
       }
       return silent
     }
-    this.zoom=null
     if(raw.length>1){this.sweep.clear();return silent}
     const swipe=this.sweep.update(raw[0],one,t,aspect)
     if(swipe){this.thumb=null;this.cool=t+730;return {action:swipe==='next'?'next':'previous',progress:1,state:'ready'}}
