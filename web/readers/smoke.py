@@ -121,6 +121,15 @@ def make_fixtures(folder):
          </tr></table>
        </section>
     ''', encoding='utf8')
+    (folder / 'list-numbering.html').write_text('''
+         <ol start="4" onclick="window.UNEXPECTED=true">
+           <li>Connect the camera</li><li value="8">Start the demo</li><li>Advance a slide</li>
+         </ol>
+         <ol start="0"><li value="-2">Negative step</li><li>Next step</li></ol>
+         <ol start="bad"><li value="8x">Invalid</li></ol>
+         <ol><li>Normal</li></ol>
+         <ul><li value="7">Bullet</li></ul>
+    ''', encoding='utf8')
     (folder / 'long.htm').write_text('<p>Long paragraph</p>' * 250, encoding='utf8')
     (folder / 'bad.pptx').write_bytes(b'not a real archive')
     numbered_fixture(folder)
@@ -239,6 +248,16 @@ def exercise(browser, folder, url):
         tab.evaluate('reader.home()')
         assert tab.evaluate('reader.page') == 1
         print('PASS', sample.suffix)
+    tab.locator('input').set_input_files(folder / 'list-numbering.html')
+    tab.evaluate('preview()')
+    assert not tab.evaluate("window.UNEXPECTED || !!root().querySelector('[onclick]')")
+    lists = tab.evaluate("""Array.from(root().querySelectorAll('ol,ul'), list =>
+        [list.localName, list.getAttribute('start'),
+         Array.from(list.children, item => item.getAttribute('value'))])""")
+    assert lists == [
+        ['ol', '4', [None, '8', None]], ['ol', '0', ['-2', None]],
+        ['ol', None, [None]], ['ol', None, [None]], ['ul', None, [None]],
+    ], lists
     tab.locator('input').set_input_files(folder / 'numbered.docx')
     tab.evaluate('preview()')
     assert tab.evaluate("Array.from(root().querySelectorAll('ol'), ol => ol.start)") == [4, 8, 7]

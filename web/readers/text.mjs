@@ -47,6 +47,14 @@ function staticHtml(bytes) {
     }
     if(el!==out) {
       if(tag==='details') el.open=true;
+      // Copy only explicit, valid signed 32-bit list numbering overrides.
+      const numberAttr=tag==='ol'?'start':tag==='li'&&input.parentElement?.localName==='ol'?'value':null;
+      if(numberAttr) {
+        const value=input.getAttribute(numberAttr)?.trim();
+        const number=Number(value);
+        if(value && /^[+-]?\d+$/.test(value) && Number.isInteger(number) &&
+           number>=-2147483648 && number<=2147483647) el.setAttribute(numberAttr,String(number));
+      }
       if(tag==='td'||tag==='th') {
         el.colSpan=Math.min(20, input.colSpan);
         const rows=input.getAttribute('rowspan')?.trim();
