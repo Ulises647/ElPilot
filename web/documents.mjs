@@ -210,7 +210,10 @@ $('htmlFile').onchange=e=>{
 }
 $('play').onclick=()=>reader?.play?.()
 $('open').onclick=()=>$('file').click()
-$('close').onclick=closeFile
+$('close').onclick=()=>{
+ closeFile()
+ $('open').focus({preventScroll:true})
+}
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
 addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false})
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true})

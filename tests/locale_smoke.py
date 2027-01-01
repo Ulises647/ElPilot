@@ -17,12 +17,20 @@ def exercise(browser, origin):
     try:
         tab.goto(origin)
         expect(tab.locator('#pages')).to_have_text('1 / 3')
-        tab.locator('#file').set_input_files({
+        document = {
             'name': 'locale.html', 'mimeType': 'text/html',
             'buffer': b'<section><h1>Fixture</h1></section>'
-        })
+        }
+        tab.locator('#file').set_input_files(document)
         expect(tab.locator('#filename')).to_have_text('locale.html')
         expect(tab.locator('#mount h1')).to_have_text('Fixture')
+        expect(tab.locator('#stage')).to_be_focused()
+        tab.locator('#close').press('Enter')
+        expect(tab.locator('#pages')).to_have_text('1 / 3')
+        expect(tab.locator('#close')).to_be_hidden()
+        expect(tab.locator('#open')).to_be_focused()
+        tab.locator('#file').set_input_files(document)
+        expect(tab.locator('#stage')).to_be_focused()
         tab.locator('#language').select_option('tr')
         expect(tab.locator('html')).to_have_attribute('lang', 'tr')
         expect(tab).to_have_title('Handestro · Belgeler')
