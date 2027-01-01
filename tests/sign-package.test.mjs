@@ -7,6 +7,36 @@ import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 
 const source=fileURLToPath(new URL('../web/signs/',import.meta.url))
+
+function packedPackage(report,expectedName){
+ // npm 11 emits an array; npm 12 keys the same package details by name.
+ if(Array.isArray(report)){
+  assert.equal(report.length,1,'npm pack must report exactly one package')
+ }else{
+  assert.ok(report&&typeof report==='object','npm pack must report an array or an object')
+  assert.deepEqual(Object.keys(report),[expectedName],'npm pack must report only the expected package')
+ }
+ const packed=Array.isArray(report)?report[0]:report[expectedName]
+ assert.equal(packed?.name,expectedName,'npm pack must report the expected package name')
+ return packed
+}
+
+test('npm pack reports the expected package in both JSON formats',()=>{
+ const name='@ulises647/handestro-gestures'
+ const packed={name,filename:'ulises647-handestro-gestures-1.0.0.tgz',files:[{path:'index.mjs'}]}
+ assert.equal(packedPackage([packed],name),packed)
+ assert.equal(packedPackage({[name]:packed},name),packed)
+})
+
+test('npm pack rejects missing, ambiguous or wrongly named packages',()=>{
+ const name='@ulises647/handestro-gestures'
+ const packed={name}
+ const other={name:'unrelated'}
+ for(const report of [[],{},null,'not a report',[null],[packed,other],{[name]:packed,unrelated:other},
+  [other],{unrelated:other},{unrelated:packed},{[name]:other},{[name]:null}]){
+  assert.throws(()=>packedPackage(report,name),/npm pack/)
+ }
+})
 test('the packed gesture module installs offline and exposes its documented public files',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'elpilot package '))
  t.after(()=>rm(dir,{recursive:true,force:true}))
@@ -14,9 +44,8 @@ test('the packed gesture module installs offline and exposes its documented publ
  const npm=(args,cwd)=>execFileSync(process.platform==='win32'?'npm.cmd':'npm',args,{
   cwd,env,encoding:'utf8',shell:process.platform==='win32'
  })
- const [packed]=JSON.parse(npm(['pack','--json','--offline','--ignore-scripts'],source))
  const manifest=JSON.parse(await readFile(join(source,'package.json'),'utf8'))
- assert.equal(packed.name,manifest.name)
+ const packed=packedPackage(JSON.parse(npm(['pack','--json','--offline','--ignore-scripts'],source)),manifest.name)
  const files=packed.files.map(({path})=>path).sort()
  const readme=await readFile(join(source,'README.md'),'utf8')
  const illustrations=[...readme.matchAll(/!\[[^\]]*\]\(([^)]+\.svg)\)/g)].map(match=>match[1])
