@@ -123,3 +123,7 @@ The public build ships with an empty shelf. If you maintain a private `personal_
 3. Test the candidate branch. For a public release the repository owner pushes a commit to `main` with the exact single-line message `Release Handestro vX.Y.Z`, substituting the version from the changelog.
 4. After the Linux, browser and Windows jobs pass, the workflow checks that the tested commit is still at the tip of `main`, the tag is unused and the ZIP matches its checksum. It publishes the Windows job’s tested artifact and checksum. Regular pushes, pull requests and manual test runs skip publication.
 5. Download the published archive and verify it against the [instructions](USER_GUIDE.md#verify-the-download). Keep existing releases intact.
+
+## Type definitions
+
+Shared JSDoc types for detected hands, inspection results, tracker frames, and command events are defined in [`web/types.mjs`](../web/types.mjs).

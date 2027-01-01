@@ -1,8 +1,19 @@
 // Session decisions must not depend on translated status messages.
+/**
+ * Returns whether the bridge state indicates an operator-initiated pause (`'hotkey'` or `'tray'`).
+ * @param {{reasonCode?: string}} state - Bridge session state object.
+ * @returns {boolean}
+ */
 export const operatorPaused=state=>['hotkey','tray'].includes(state.reasonCode)
 
-// Single-flight loopback transport. Never replay an input after a disconnect.
+/**
+ * Single-flight loopback HTTP transport between the browser tracker and the desktop bridge.
+ */
 export class Bridge{
+ /**
+  * @param {(state: Object) => void} update - Called when the bridge revision changes.
+  * @param {() => void} fail - Called when the loopback connection fails.
+  */
  constructor(update,fail){
   this.update=update;this.fail=fail;this.seq=0;this.rev=0;this.ticket=0;this.mode='off';this.pending=[];
   const id=location.hash.slice(1)
@@ -11,6 +22,12 @@ export class Bridge{
   this.open=true;
  }
  clearPending(){this.pending=[];this.waiting=false}
+ /**
+  * Sends a single-flight RPC operation to the local bridge server.
+  * @param {'hello' | 'poll' | 'frame' | 'pause' | 'detach' | 'quit'} op - Operation name.
+  * @param {Object} [data={}] - Optional JSON payload merged into the request body.
+  * @returns {Promise<Object | undefined>} Updated bridge state, or `undefined` if closed/ignored.
+  */
  async call(op,data={}){
   if(!this.open)return;
   const final=op==='pause'||op==='quit'||op==='detach'
@@ -43,6 +60,13 @@ export class Bridge{
   if(!this.open||this.mode!==mode)return
   return this.call('frame',{mode,tracking:false,events:[]})
  }
+ /**
+  * Sends a frame's command events to the bridge, coalescing consecutive `move` events while a request is in flight.
+  * @param {'desktop' | 'slides' | 'off'} mode - Active control mode.
+  * @param {boolean} tracking - Whether a hand is currently being tracked.
+  * @param {import('./types.mjs').CommandEvent[]} events - Command events using mirrored screen coordinates.
+  * @returns {Promise<Object | undefined> | undefined}
+  */
  frame(mode,tracking,events){
   if(!this.open||this.mode!==mode)return;
   if(!tracking)return this.interrupt(mode)

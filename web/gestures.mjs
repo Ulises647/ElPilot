@@ -15,8 +15,13 @@ const palmDistance = (a, b, aspect) => Math.hypot((a.palmX - b.palmX) * aspect, 
 const defaultZone = {x0:.24, y0:.14, x1:.76, y1:.70};
 const distance3 = (p, i, j) => Math.hypot(p[i][0]-p[j][0], p[i][1]-p[j][1], p[i][2]-p[j][2]);
 
-// Four finger extensions and pinch separations are relative to hand size.
-// Where available, world coordinates avoid a false pinch from 2D overlap.
+/**
+ * Inspects a detected hand and normalizes finger extensions and pinch separations relative to hand size.
+ * Where available, world coordinates avoid a false pinch from 2D overlap.
+ * @param {import('./types.mjs').DetectedHand} hand - Unmirrored MediaPipe hand.
+ * @param {number} [aspect=16/9] - Viewport width/height aspect ratio in `(0, 8)`.
+ * @returns {import('./types.mjs').HandInspection | null}
+ */
 export function inspectHand(hand, aspect = 16/9) {
   if (!valid(hand?.lm) || !(aspect > 0 && aspect < 8)) return null;
   const p = hand.lm;
@@ -106,6 +111,13 @@ export function inspectHand(hand, aspect = 16/9) {
 // Only for open-hand navigation. An idle hand hanging below the active
 // region is not a zoom partner. During a roll MediaPipe may return the same
 // wrist twice. If two separate hands are up, never collapse them to one.
+/**
+ * Filters a pair of hands for open-hand navigation, ignoring an idle lower hand
+ * or duplicate detections of the same wrist.
+ * @param {import('./types.mjs').DetectedHand[]} raw - Unmirrored MediaPipe hands.
+ * @param {number} k - Viewport width/height aspect ratio.
+ * @returns {import('./types.mjs').DetectedHand[]}
+ */
 export function navigationHands(raw,k){
  if(!Array.isArray(raw)||raw.length!==2)return raw
  const [a,b]=raw.map(h=>inspectHand(h,k))
@@ -123,10 +135,22 @@ export function navigationHands(raw,k){
  return raw
 }
 
+/**
+ * Normalizes the dwell-click delay in milliseconds to one of the supported values.
+ * @param {number} value - Requested delay in milliseconds.
+ * @returns {1200 | 1800 | 2400}
+ */
 export const dwellDelay=value=>[1200,1800,2400].includes(value)?value:1200;
 
+/**
+ * Stateful gesture recognizer converting unmirrored hand frames into mirrored cursor and bridge command events.
+ */
 export class GestureEngine {
   constructor(){this.filter=new IntentFilter(); this.reset();}
+  /**
+   * Resets all tracking state, releasing an active drag if needed.
+   * @returns {import('./types.mjs').CommandEvent[]} Any synthetic release events (e.g. `{ type: 'up' }`).
+   */
   reset() {
     const events = this.press?.drag ? [{type:'up'}] : [];
     this.cursor = new Cursor();
@@ -154,6 +178,26 @@ export class GestureEngine {
     this.trail=[];
     this.cursor.t=-Infinity;
   }
+  /**
+   * Processes one frame of unmirrored hand detections and returns the cursor state and emitted commands.
+   * @param {import('./types.mjs').DetectedHand[]} hands - Unmirrored MediaPipe hands for this frame.
+   * @param {number} t - Frame timestamp in milliseconds on the `performance.now()` clock.
+   * @param {Object} [options] - Gesture configuration options.
+   * @param {'desktop' | 'slides'} [options.mode='desktop'] - Active control mode.
+   * @param {number} [options.aspect=16/9] - Viewport width/height aspect ratio.
+   * @param {'Left' | 'Right' | 'any'} [options.hand] - Preferred anatomical hand in desktop mode.
+   * @param {boolean} [options.thumbSlides] - Allow thumb up/down navigation in slides mode.
+   * @param {{x0: number, y0: number, x1: number, y1: number}} [options.zone] - Active mirrored pointing zone in `[0, 1]`.
+   * @param {number} [options.smoothing=0.47] - Cursor smoothing factor in `[0, 1]`.
+   * @param {number} [options.pinch=0.32] - Pinch threshold relative to hand size in `[0.20, 0.45]`.
+   * @param {boolean} [options.right=true] - Whether right-click pinch is enabled.
+   * @param {boolean} [options.drag=true] - Whether pinch-drag is enabled.
+   * @param {boolean} [options.dwell=false] - Whether dwell clicking is enabled.
+   * @param {number} [options.dwellDelay=1200] - Dwell delay in milliseconds.
+   * @param {string | null} [options.intent] - Optional learned pose label (`'point'`, `'pinch'`, `'v'`, `'idle'`).
+   * @param {string[]} [options.temporalBlock] - Pose labels blocked by the temporal guard.
+   * @returns {{x: number, y: number, visible: boolean, pose: string, progress: number, events: import('./types.mjs').CommandEvent[]}} Mirrored cursor state and command events.
+   */
   update(hands,t,options={}) {
     const events=[];
     const c=this.cursor;
