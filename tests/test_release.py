@@ -1,3 +1,8 @@
+from hashlib import sha256
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zipfile import ZipFile
+from scripts import package_windows
 import re
 import unittest
 from pathlib import Path
@@ -5,6 +10,25 @@ from scripts.package_windows import GUIDES, REPO, VERSION, fix_links, version_fr
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_archive_and_payload_checksums(self):
+        payload = {"Handestro.exe": b"dummy", "docs/Quick start.md": b"hello"}
+        with TemporaryDirectory() as tmp, patch.object(package_windows, "OUTPUT", Path(tmp)), \
+                patch.object(package_windows, "package_files", return_value=payload.copy()):
+            package_windows.build()
+            archive, = Path(tmp).glob("*.zip")
+            with ZipFile(archive) as package:
+                lines = package.read("Handestro/SHA256SUMS.txt").decode().splitlines()
+                expected = []
+                for name, data in payload.items():
+                    extracted = package.read("Handestro/" + name)
+                    self.assertEqual(extracted, data)
+                    expected.append(f"{sha256(extracted).hexdigest()}  {name}")
+                self.assertCountEqual(lines, expected)
+
+            checksums = (Path(tmp) / "SHA256SUMS.txt").read_text(encoding="utf-8")
+            self.assertEqual(checksums.splitlines(),
+                             [f"{sha256(archive.read_bytes()).hexdigest()}  {archive.name}"])
+
     def test_dynamic_version(self):
         self.assertEqual(version_from_changelog("# 16.2.10\n\n# 1.0.0"), "16.2.10")
         for malformed in ("", "# 01.2.3", "# 1.2.3rc", "# 1.2.3 extra", "# 1.2", "# 65536.0.0", "# 11.1.1٢"):
